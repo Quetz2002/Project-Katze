@@ -21,7 +21,7 @@ public partial class RanuraDestino : ColorRect
 
     public override void _GuiInput(InputEvent @event)
     {
-        if (@event.IsActionPressed("ui_accept"))
+        if (@event.IsActionPressed("ui_cancel"))
         {
             EmitSignal(SignalName.SlotConfirmadoConMando, this);
             AcceptEvent();
