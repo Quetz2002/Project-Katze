@@ -2,6 +2,9 @@ using Godot;
 
 public partial class Mutante : CharacterBody3D
 {
+	[Export]
+	public int RecompensaMemorias { get; set; } = 10;
+
 	private int _salud = 100;
 	private const float Speed = 3.5f;
 	private Node3D _objetivo;
@@ -24,6 +27,8 @@ public partial class Mutante : CharacterBody3D
 			Velocity += GetGravity() * deltaF;
 		}
 
+		float currentSpeed = Bianca.DificultadReducidaActiva ? Speed * 0.85f : Speed;
+
 		if (_objetivo != null)
 		{
 			float distancia = GlobalPosition.DistanceTo(_objetivo.GlobalPosition);
@@ -36,8 +41,8 @@ public partial class Mutante : CharacterBody3D
 				direccion = direccion.Normalized();
 
 				var velocity = Velocity;
-				velocity.X = direccion.X * Speed;
-				velocity.Z = direccion.Z * Speed;
+				velocity.X = direccion.X * currentSpeed;
+				velocity.Z = direccion.Z * currentSpeed;
 				Velocity = velocity;
 
 				Vector3 posMirar = new Vector3(_objetivo.GlobalPosition.X, GlobalPosition.Y, _objetivo.GlobalPosition.Z);
@@ -56,8 +61,8 @@ public partial class Mutante : CharacterBody3D
 		else
 		{
 			var velocity = Velocity;
-			velocity.X = Mathf.MoveToward(Velocity.X, 0, Speed);
-			velocity.Z = Mathf.MoveToward(Velocity.Z, 0, Speed);
+			velocity.X = Mathf.MoveToward(Velocity.X, 0, currentSpeed);
+			velocity.Z = Mathf.MoveToward(Velocity.Z, 0, currentSpeed);
 			Velocity = velocity;
 		}
 
@@ -82,7 +87,26 @@ public partial class Mutante : CharacterBody3D
 		if (_salud <= 0)
 		{
 			GD.Print("¡Mutante derrotado!");
+			EntregarRecompensaMemorias();
 			QueueFree();
+		}
+	}
+
+	private void EntregarRecompensaMemorias()
+	{
+		if (IsInstanceValid(_objetivo) && _objetivo is Bianca biancaObjetivo)
+		{
+			biancaObjetivo.AgregarMemorias(RecompensaMemorias);
+			return;
+		}
+
+		foreach (Node nodo in GetTree().GetNodesInGroup("Jugador"))
+		{
+			if (nodo is Bianca bianca)
+			{
+				bianca.AgregarMemorias(RecompensaMemorias);
+				return;
+			}
 		}
 	}
 

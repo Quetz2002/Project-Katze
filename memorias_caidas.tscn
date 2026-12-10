@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://btdhrf5intwsi"]
 
+[ext_resource type="Script" path="res://Scripts/MemoriasCaidas.cs" id="1_mem01"]
+
 [sub_resource type="SphereShape3D" id="SphereShape3D_u11fl"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5s3r6"]
@@ -10,6 +12,7 @@ emission_enabled = true
 material = SubResource("StandardMaterial3D_5s3r6")
 
 [node name="MemoriasCaidas" type="Area3D" unique_id=1485233946]
+script = ExtResource("1_mem01")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1394071282]
 transform = Transform3D(1.395, 0, 0, 0, 1.395, 0, 0, 0, 1.395, 0, 0, 0)
@@ -17,3 +20,5 @@ shape = SubResource("SphereShape3D_u11fl")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=377097059]
 mesh = SubResource("SphereMesh_u11fl")
+
+[connection signal="body_entered" from="." to="." method="OnBodyEntered"]

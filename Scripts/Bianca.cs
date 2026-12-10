@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 
 public partial class Bianca : CharacterBody3D
 {
@@ -13,6 +14,10 @@ public partial class Bianca : CharacterBody3D
 	private ProgressBar _staminaBar;
 	private Panel _inventoryPanel;
 	private Label _inventarioLabel;
+	private Label _tituloMemoriaLabel;
+	private Label _textoMemoriaLabel;
+	private Button _btnMemoriaAnterior;
+	private Button _btnMemoriaSiguiente;
 
 	// --- DATOS DE INVENTARIO ---
 	private bool _inventarioAbierto = false;
@@ -62,9 +67,22 @@ public partial class Bianca : CharacterBody3D
 	private const float DashSpeed = 15.0f;
 	private float _dashTimer = 0.0f;
 
+	// --- CHECKPOINTS Y MEMORIAS SOULS-LIKE ---
+	[Export]
+	public PackedScene MemoriasCaidasScene { get; set; }
+	private Vector3 _posicionCheckpoint;
+	private MemoriasCaidas _memoriasEnElSuelo;
+	private int _muertesEnCheckpointActual = 0;
+	public static bool DificultadReducidaActiva { get; private set; } = false;
+
+	// --- PANEL DE MEMORIAS (LORE) ---
+	private readonly List<DatoMemoria> _listaLore = new();
+	private int _indiceLoreActual = 0;
+
 	// --- VARIABLES PARA GUARDAR QUÉ ARMA HAY EN CADA SLOT ---
 	private string _armaEnSlot1 = "fuego"; // Por defecto, la pistola
 	private string _armaEnSlot2 = "melee"; // Por defecto, la espada
+	private int _slotActivo = 1;
 
 
 	public override void _Ready()
@@ -80,11 +98,28 @@ public partial class Bianca : CharacterBody3D
 		_inventoryPanel = GetNode<Panel>("UI/InventoryPanel");
 		_inventarioLabel = GetNode<Label>("UI/InventoryPanel/HBoxContainer/VBoxContainer/Label");
 		_capsuleModel = GetNode<MeshInstance3D>("UI/InventoryPanel/HBoxContainer/SubViewportContainer/SubViewport/MeshInstance3D");
+		_btnMemoriaAnterior = GetNode<Button>("UI/InventoryPanel/PanelMemorias/VBoxContainer/HBoxContainer/BtnMemoriaAnterior");
+		_tituloMemoriaLabel = GetNode<Label>("UI/InventoryPanel/PanelMemorias/VBoxContainer/HBoxContainer/TituloMemoriaLabel");
+		_btnMemoriaSiguiente = GetNode<Button>("UI/InventoryPanel/PanelMemorias/VBoxContainer/HBoxContainer/BtnMemoriaSiguiente");
+		_textoMemoriaLabel = GetNode<Label>("UI/InventoryPanel/PanelMemorias/VBoxContainer/TextoMemoriaLabel");
 
 		_currentHealth = _maxHealth;
 		_currentStamina = _maxStamina;
+		_posicionCheckpoint = GlobalPosition;
+		_muertesEnCheckpointActual = 0;
+		DificultadReducidaActiva = false;
+
+		_listaLore.Add(new DatoMemoria(
+			"el_rosario",
+			"Bitácora 01 — Estación Refugio El Rosario",
+			"La estación terminal nos ha mantenido a salvo del exterior. Midori insiste en permanecer bajo tierra, pero Sirin y yo sabemos que las respuestas sobre el mundo antiguo están allá arriba."
+		));
+		_btnMemoriaAnterior.Pressed += () => CambiarMemoria(-1);
+		_btnMemoriaSiguiente.Pressed += () => CambiarMemoria(1);
+		ActualizarPanelMemorias();
 
 		Input.MouseMode = Input.MouseModeEnum.Captured;
+		ActualizarTextoInventario();
 		_reticle.Hide();
 
         // --- CONECTAR SEÑALES DEL INVENTARIO ---
@@ -125,13 +160,34 @@ public partial class Bianca : CharacterBody3D
 			_camRoot.Rotation = rotation;
 		}
 
-		// D-pad ABAJO con el inventario abierto: usar cura. Antes la
-		// comprobación comparaba button_index (de mouse) con
-		// JOY_BUTTON_DPAD_DOWN y nunca se cumplía.
-		if (@event is InputEventJoypadButton joyButton && joyButton.Pressed
-			&& joyButton.ButtonIndex == JoyButton.DpadDown && _inventarioAbierto)
+		// Controles de mando con el inventario abierto
+		if (@event is InputEventJoypadButton joyButton && joyButton.Pressed && _inventarioAbierto)
 		{
-			OnObjetoConsumido("cura");
+			if (joyButton.ButtonIndex == JoyButton.DpadDown)
+			{
+				OnObjetoConsumido("cura");
+			}
+			else if (joyButton.ButtonIndex == JoyButton.LeftShoulder)
+			{
+				CambiarMemoria(-1);
+			}
+			else if (joyButton.ButtonIndex == JoyButton.RightShoulder)
+			{
+				CambiarMemoria(1);
+			}
+		}
+
+		// Teclas Q / E con el inventario abierto: navegar memorias sin perder el foco de la mochila
+		if (@event is InputEventKey keyEvent && keyEvent.Pressed && !keyEvent.Echo && _inventarioAbierto)
+		{
+			if (keyEvent.Keycode == Key.Q)
+			{
+				CambiarMemoria(-1);
+			}
+			else if (keyEvent.Keycode == Key.E)
+			{
+				CambiarMemoria(1);
+			}
 		}
 	}
 
@@ -144,12 +200,29 @@ public partial class Bianca : CharacterBody3D
 		{
 			ManejarInventario();
 		}
-		// Si el inventario esta abierto bloqueamos los movimientos del personaje
+
+		// --- CAMBIO DE ARMAS ---
+		if (!_inventarioAbierto && Input.IsActionJustPressed("switch_weapon"))
+		{
+			_slotActivo = _slotActivo == 1 ? 2 : 1;
+			AplicarArmaDeSlot(_slotActivo);
+		}
+
+		// Evaluar apuntado antes de calcular sensibilidad de cámara y velocidad
+		if (!_inventarioAbierto && _currentWeapon == Weapon.Ranged && Input.IsActionPressed("aim"))
+		{
+			_isAiming = true;
+			_reticle.Show();
+		}
+		else
+		{
+			_isAiming = false;
+			_reticle.Hide();
+		}
+
+		// Si el inventario esta abierto rotamos el modelo 3D con el stick derecho
 		if (_inventarioAbierto)
 		{
-			_speed = WalkSpeed * 0.4f;
-			_isAiming = false;
-
 			// --- Rotacion de la capsula con el mando usando el stick derecho
 			// Leyendo directamente el stick del dispositivo 0
 			float joyX = Input.GetJoyAxis(0, JoyAxis.RightX);
@@ -167,7 +240,6 @@ public partial class Bianca : CharacterBody3D
 				rotation.X = Mathf.Clamp(rotation.X, Mathf.DegToRad(-25), Mathf.DegToRad(25));
 				_capsuleModel.Rotation = rotation;
 			}
-			// Nota: No usamos 'return' para que el movimiento de abajo se siga ejecutando
 		}
 		else
 		{
@@ -227,17 +299,30 @@ public partial class Bianca : CharacterBody3D
 		if (_dashTimer > 0)
 		{
 			_dashTimer -= deltaF;
-			_speed = DashSpeed;
-		}
-		else
-		{
-			_speed = WalkSpeed;
 		}
 
 		if (!_inventarioAbierto && Input.IsActionJustPressed("sprint") && IsOnFloor() && _dashTimer <= 0 && _currentStamina >= _dashCost)
 		{
 			_dashTimer = 0.25f; // El impulso dura un cuarto de segundo
 			_currentStamina -= _dashCost;
+		}
+
+		// Cálculo centralizado de velocidad antes de mover a Bianca
+		if (_dashTimer > 0)
+		{
+			_speed = DashSpeed;
+		}
+		else if (_inventarioAbierto)
+		{
+			_speed = WalkSpeed * 0.4f;
+		}
+		else if (_isAiming)
+		{
+			_speed = WalkSpeed * 0.6f;
+		}
+		else
+		{
+			_speed = WalkSpeed;
 		}
 
 		// Movimiento base
@@ -263,47 +348,12 @@ public partial class Bianca : CharacterBody3D
 			Velocity = velocity;
 		}
 
-		// --- CAMBIO DE ARMAS ---
-		if (Input.IsActionJustPressed("switch_weapon"))
+		// --- LÓGICA DE ARMAS ---
+		// Con el inventario abierto no se puede atacar ni disparar.
+		if (!_inventarioAbierto)
 		{
 			if (_currentWeapon == Weapon.Ranged)
 			{
-				_currentWeapon = Weapon.Melee;
-				_isAiming = false; // Cancela el apuntado al cambiar a melee
-				_reticle.Hide();
-				GD.Print("Arma equipada: Cuerpo a Cuerpo ⚔️");
-			}
-			else
-			{
-				_currentWeapon = Weapon.Ranged;
-				GD.Print("Arma equipada: Fuego a Distancia 🔫");
-			}
-		}
-
-		// --- LÓGICA DE ARMAS ---
-		// Con el inventario abierto no se puede atacar ni disparar.
-		if (_inventarioAbierto)
-		{
-			_isAiming = false;
-			_reticle.Hide();
-		}
-		else if (_currentWeapon == Weapon.Ranged)
-		{
-			// Detectar apuntado
-			if (!_inventarioAbierto)
-			{
-				if (Input.IsActionPressed("aim"))
-				{
-					_isAiming = true;
-					_reticle.Show();
-					_speed = WalkSpeed * 0.6f; // Camina más lento al apuntar
-				}
-				else
-				{
-					_isAiming = false;
-					_reticle.Hide();
-				}
-
 				// Disparar
 				if (Input.IsActionJustPressed("shoot") && _isAiming)
 				{
@@ -315,7 +365,8 @@ public partial class Bianca : CharacterBody3D
 						// Verificamos si le dio al enemigo
 						if (objetivo.HasMethod("GetDamage"))
 						{
-							objetivo.Call("GetDamage", 25); // El disparo bajara 25 de vida
+							int danoDisparo = DificultadReducidaActiva ? Mathf.RoundToInt(25 * 1.25f) : 25;
+							objetivo.Call("GetDamage", danoDisparo); // El disparo bajara 25 de vida (+25% con ayuda activa)
 						}
 					}
 					else
@@ -324,30 +375,27 @@ public partial class Bianca : CharacterBody3D
 					}
 				}
 			}
-		}
-		// --- LÓGICA DE ARMA CUERPO A CUERPO ---
-		else if (_currentWeapon == Weapon.Melee)
-		{
-			_isAiming = false; // Evita que la cámara haga zoom
-			_reticle.Hide();    // Oculta la mira por seguridad
-
-			// GOLPE LIGERO: Reutilizamos el botón de Disparar (Clic Izquierdo / RT)
-			if (Input.IsActionJustPressed("shoot"))
+			// --- LÓGICA DE ARMA CUERPO A CUERPO ---
+			else if (_currentWeapon == Weapon.Melee)
 			{
-				EjecutarGolpeMelee("GOLPE LIGERO");
-			}
-
-			// GOLPE PESADO: Reutilizamos el botón de Apuntar (Clic Derecho / LT)
-			if (Input.IsActionJustPressed("aim"))
-			{
-				if (_currentStamina >= _heavyAttackCost)
+				// GOLPE LIGERO: Reutilizamos el botón de Disparar (Clic Izquierdo / RT)
+				if (Input.IsActionJustPressed("shoot"))
 				{
-					_currentStamina -= _heavyAttackCost;
-					EjecutarGolpeMelee("GOLPE PESADO");
+					EjecutarGolpeMelee("GOLPE LIGERO");
 				}
-				else
+
+				// GOLPE PESADO: Reutilizamos el botón de Apuntar (Clic Derecho / LT)
+				if (Input.IsActionJustPressed("aim"))
 				{
-					GD.Print("No hay suficiente estamina");
+					if (_currentStamina >= _heavyAttackCost)
+					{
+						_currentStamina -= _heavyAttackCost;
+						EjecutarGolpeMelee("GOLPE PESADO");
+					}
+					else
+					{
+						GD.Print("No hay suficiente estamina");
+					}
 				}
 			}
 		}
@@ -373,6 +421,10 @@ public partial class Bianca : CharacterBody3D
 
 		// Definimos el daño (15 para el ligero y 35 para el pesado)
 		int damage = tipoGolpe == "GOLPE LIGERO" ? 15 : 35;
+		if (DificultadReducidaActiva)
+		{
+			damage = Mathf.RoundToInt(damage * 1.25f);
+		}
 
 		foreach (Node3D cuerpo in cuerposGolpeados)
 		{
@@ -396,6 +448,11 @@ public partial class Bianca : CharacterBody3D
 			GD.Print("Esquivaste como gato maullame (i-frames activos)");
 			return;
 		}
+		if (DificultadReducidaActiva)
+		{
+			cantidad *= 0.65f;
+		}
+
 		_currentHealth -= cantidad;
 		_currentHealth = Mathf.Clamp(_currentHealth, 0, _maxHealth);
 		_healthBar.Value = _currentHealth;
@@ -408,18 +465,148 @@ public partial class Bianca : CharacterBody3D
 		}
 	}
 
+	private void ActualizarTextoInventario()
+	{
+		string sufijoAyuda = DificultadReducidaActiva ? " | [Ayuda Activa]" : "";
+		_inventarioLabel.Text = "INVENTARIO - Memorias: " + _memoriasRecuperadas + " | Curas: " + _objetosCurativos + sufijoAyuda;
+	}
+
+	public void ActualizarCheckpoint(Vector3 nuevaPosicion)
+	{
+		if (nuevaPosicion != _posicionCheckpoint)
+		{
+			_muertesEnCheckpointActual = 0;
+			DificultadReducidaActiva = false;
+			ActualizarTextoInventario();
+		}
+
+		_posicionCheckpoint = nuevaPosicion;
+		GD.Print("Checkpoint actualizado en: ", _posicionCheckpoint);
+	}
+
+	public void RestaurarDificultadNormal()
+	{
+		_muertesEnCheckpointActual = 0;
+		DificultadReducidaActiva = false;
+		ActualizarTextoInventario();
+	}
+
+	public void DesbloquearFragmentoLore(string id, string titulo, string texto, int valorMemorias = 5)
+	{
+		if (_listaLore.Exists(m => m.Id == id)) return;
+
+		_listaLore.Add(new DatoMemoria(id, titulo, texto));
+		_indiceLoreActual = _listaLore.Count - 1;
+		AgregarMemorias(valorMemorias);
+		ActualizarPanelMemorias();
+		GD.Print("Fragmento de Lore desbloqueado: ", titulo);
+	}
+
+	private void CambiarMemoria(int direccion)
+	{
+		if (_listaLore.Count == 0) return;
+
+		_indiceLoreActual = (_indiceLoreActual + direccion + _listaLore.Count) % _listaLore.Count;
+		ActualizarPanelMemorias();
+	}
+
+	private void ActualizarPanelMemorias()
+	{
+		if (_listaLore.Count == 0)
+		{
+			_tituloMemoriaLabel.Text = "MEMORIAS (0/0)";
+			_textoMemoriaLabel.Text = "";
+			return;
+		}
+
+		var actual = _listaLore[_indiceLoreActual];
+		_tituloMemoriaLabel.Text = "MEMORIAS (" + (_indiceLoreActual + 1) + "/" + _listaLore.Count + ") — " + actual.Titulo;
+		_textoMemoriaLabel.Text = actual.Texto;
+	}
+
+	public void AgregarMemorias(int cantidad)
+	{
+		_memoriasRecuperadas += cantidad;
+		ActualizarTextoInventario();
+		GD.Print("¡Bianca obtuvo ", cantidad, " memorias! Total: ", _memoriasRecuperadas);
+	}
+
+	public void RecuperarMemoriasCaidas(int cantidad)
+	{
+		_memoriasRecuperadas += cantidad;
+		_memoriasEnElSuelo = null;
+		ActualizarTextoInventario();
+		GD.Print("¡Memorias recuperadas! (+", cantidad, ") Total: ", _memoriasRecuperadas);
+	}
+
+	private void Morir()
+	{
+		_muertesEnCheckpointActual++;
+		if (_muertesEnCheckpointActual > 3 && !DificultadReducidaActiva)
+		{
+			DificultadReducidaActiva = true;
+			GD.Print("Dificultad reducida temporalmente tras múltiples caídas en esta zona.");
+		}
+
+		if (IsInstanceValid(_memoriasEnElSuelo))
+		{
+			_memoriasEnElSuelo.QueueFree();
+			_memoriasEnElSuelo = null;
+			GD.Print("Las memorias caídas anteriores se han perdido definitivamente.");
+		}
+
+		if (_memoriasRecuperadas > 0 && MemoriasCaidasScene != null)
+		{
+			var memoriasInstancia = MemoriasCaidasScene.Instantiate<MemoriasCaidas>();
+			memoriasInstancia.Cantidad = _memoriasRecuperadas;
+			GetTree().CurrentScene.AddChild(memoriasInstancia);
+			memoriasInstancia.GlobalPosition = GlobalPosition;
+			_memoriasEnElSuelo = memoriasInstancia;
+			_memoriasRecuperadas = 0;
+		}
+
+		GlobalPosition = _posicionCheckpoint;
+		Velocity = Vector3.Zero;
+		_dashTimer = 0.0f;
+		_currentHealth = _maxHealth;
+		_currentStamina = _maxStamina;
+
+		_healthBar.Value = _currentHealth;
+		_staminaBar.Value = _currentStamina;
+		ActualizarTextoInventario();
+	}
+
+	private void AplicarArmaDeSlot(int numeroSlot)
+	{
+		string tipoArma = numeroSlot == 1 ? _armaEnSlot1 : _armaEnSlot2;
+
+		if (tipoArma == "melee")
+		{
+			_currentWeapon = Weapon.Melee;
+			_isAiming = false; // Cancela el apuntado al cambiar a melee
+			_reticle.Hide();
+			GD.Print("Slot ", numeroSlot, " equipado: Cuerpo a Cuerpo ⚔️");
+		}
+		else
+		{
+			_currentWeapon = Weapon.Ranged;
+			GD.Print("Slot ", numeroSlot, " equipado: Fuego a Distancia 🔫");
+		}
+	}
+
 	private void ManejarInventario()
 	{
 
 		_inventarioAbierto = !_inventarioAbierto;
 		_armaPendienteId = "";
+		_isRotatingModel = false;
 
 		if (_inventarioAbierto)
 		{
 			_inventoryPanel.Show();
 			Input.MouseMode = Input.MouseModeEnum.Visible; // Se libera el cursor
 			// GetTree().Paused = true; // Se pausa todo el juego
-			_inventarioLabel.Text = "INVENTARIO - Memorias: " + _memoriasRecuperadas + " | Curas: " + _objetosCurativos;
+			ActualizarTextoInventario();
 			_primerSlotMochila?.GrabFocus();
 		}
 		else
@@ -444,7 +631,7 @@ public partial class Bianca : CharacterBody3D
 			_healthBar.Value = _currentHealth;
 
 			// Actualizamos el texto del inventario
-			_inventarioLabel.Text = "INVENTARIO - Memorias: " + _memoriasRecuperadas + " | Curas: " + _objetosCurativos;
+			ActualizarTextoInventario();
 			GD.Print("¡Bianca usó una cura! Salud actual: ", _currentHealth);
 		}
 		else if (_currentHealth >= _maxHealth)
@@ -462,7 +649,7 @@ public partial class Bianca : CharacterBody3D
 	{
 		if (!_inventarioAbierto) return;
 		// Detectar si se presiona o se suelta el clic izquierdo
-		if (@event is InputEventMouseButton mouseButton && _isRotatingModel)
+		if (@event is InputEventMouseButton mouseButton && mouseButton.ButtonIndex == MouseButton.Left)
 		{
 			_isRotatingModel = mouseButton.Pressed;
 		}
@@ -491,6 +678,11 @@ public partial class Bianca : CharacterBody3D
 		}
 
 		GD.Print("El inventario actualizó el Slot ", numeroSlot, " con: ", tipoArma);
+
+		if (numeroSlot == _slotActivo)
+		{
+			AplicarArmaDeSlot(_slotActivo);
+		}
 	}
 
 	private void OnObjetoConsumido(string tipoObjeto)
@@ -506,7 +698,7 @@ public partial class Bianca : CharacterBody3D
 
 				// Actualizamos las barras de la interfaz
 				_healthBar.Value = _currentHealth;
-				_inventarioLabel.Text = "INVENTARIO - Memorias: " + _memoriasRecuperadas + " | Curas: " + _objetosCurativos;
+				ActualizarTextoInventario();
 				GD.Print("Bianca uso cura rapida desde la mochila - Salud actual: ", _currentHealth);
 			}
 			else if (_currentHealth >= _maxHealth)
@@ -524,7 +716,7 @@ public partial class Bianca : CharacterBody3D
 	{
 		_objetosCurativos += 1;
 		//Actualizamos el texto de la interfaz al instante
-		_inventarioLabel.Text = "INVENTARIO - Memorias: " + _memoriasRecuperadas + " | Curas: " + _objetosCurativos;
+		ActualizarTextoInventario();
 		GD.Print("¡Botiquin recogido! Curas totales: ", _objetosCurativos);
 	}
 

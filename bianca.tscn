@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cbrgjxlgcjt8k" path="res://Scripts/Bianca.cs" id="1_d8rcv"]
 [ext_resource type="Script" uid="uid://18ufvgjf3b2n" path="res://Scripts/Arrastrable.cs" id="2_510ro"]
 [ext_resource type="Script" uid="uid://bqv4t60hx1owh" path="res://Scripts/RanuraDestino.cs" id="2_ehs2g"]
+[ext_resource type="PackedScene" uid="uid://btdhrf5intwsi" path="res://memorias_caidas.tscn" id="4_memca"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wamir"]
 diffuse_mode = 3
@@ -24,6 +25,17 @@ bg_color = Color(1, 1, 1, 1)
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_u11fl"]
 bg_color = Color(0, 0, 0, 0.59607846)
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lore1"]
+content_margin_left = 14.0
+content_margin_top = 10.0
+content_margin_right = 14.0
+content_margin_bottom = 10.0
+bg_color = Color(0.05, 0.05, 0.08, 0.72)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_5s3r6"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_u11fl"]
@@ -31,6 +43,7 @@ bg_color = Color(0, 0, 0, 0.59607846)
 [node name="Bianca" type="CharacterBody3D" unique_id=48665339 groups=["Jugador"]]
 process_mode = 3
 script = ExtResource("1_d8rcv")
+MemoriasCaidasScene = ExtResource("4_memca")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=1309506923]
 material_override = SubResource("StandardMaterial3D_wamir")
@@ -110,9 +123,9 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_u11fl")
 
 [node name="HBoxContainer" type="HBoxContainer" parent="UI/InventoryPanel" unique_id=629812004]
 layout_mode = 1
-anchors_preset = 15
+anchors_preset = -1
 anchor_right = 1.0
-anchor_bottom = 1.0
+anchor_bottom = 0.72
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -179,6 +192,57 @@ layout_mode = 2
 focus_mode = 2
 color = Color(1, 0, 0, 1)
 script = ExtResource("2_510ro")
+
+[node name="SlotMelee" type="ColorRect" parent="UI/InventoryPanel/HBoxContainer/GridContainer" unique_id=1498273651]
+custom_minimum_size = Vector2(80, 80)
+layout_mode = 2
+focus_mode = 2
+color = Color(0.25, 0.45, 0.85, 1)
+script = ExtResource("2_510ro")
+IdObjeto = "melee"
+
+[node name="PanelMemorias" type="PanelContainer" parent="UI/InventoryPanel" unique_id=1640281934]
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 0.74
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_lore1")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="UI/InventoryPanel/PanelMemorias" unique_id=1640281935]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HBoxContainer" type="HBoxContainer" parent="UI/InventoryPanel/PanelMemorias/VBoxContainer" unique_id=1640281936]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BtnMemoriaAnterior" type="Button" parent="UI/InventoryPanel/PanelMemorias/VBoxContainer/HBoxContainer" unique_id=1640281937]
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+focus_mode = 2
+text = "<"
+
+[node name="TituloMemoriaLabel" type="Label" parent="UI/InventoryPanel/PanelMemorias/VBoxContainer/HBoxContainer" unique_id=1640281938]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "MEMORIAS (1/1)"
+
+[node name="BtnMemoriaSiguiente" type="Button" parent="UI/InventoryPanel/PanelMemorias/VBoxContainer/HBoxContainer" unique_id=1640281939]
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+focus_mode = 2
+text = ">"
+
+[node name="TextoMemoriaLabel" type="Label" parent="UI/InventoryPanel/PanelMemorias/VBoxContainer" unique_id=1640281940]
+layout_mode = 2
+size_flags_vertical = 3
+autowrap_mode = 3
 
 [node name="MeleeHitbox" type="Area3D" parent="." unique_id=1107020420]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0.6056571)

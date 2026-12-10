@@ -69,7 +69,7 @@ public partial class Arrastrable : ColorRect
             }
         }
         //logica del Gamepad
-        if (@event.IsActionPressed("ui_cancel"))
+        if (@event.IsActionPressed("ui_accept"))
         {
             if (IdObjeto == "cura")
             {

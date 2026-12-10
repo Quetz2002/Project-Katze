@@ -21,7 +21,7 @@ public partial class RanuraDestino : ColorRect
 
     public override void _GuiInput(InputEvent @event)
     {
-        if (@event.IsActionPressed("ui_cancel"))
+        if (@event.IsActionPressed("ui_accept"))
         {
             EmitSignal(SignalName.SlotConfirmadoConMando, this);
             AcceptEvent();
@@ -57,12 +57,5 @@ public partial class RanuraDestino : ColorRect
     {
         var dict = data.AsGodotDictionary();
         AsignarArma(dict["id"].AsString(), dict["color_origen"].AsColor());
-        // Pintamos la ranura del color del objeto para dar retroalimentación visual
-        this.Color = dict["color_origen"].AsColor();
-
-        GD.Print("¡Objeto táctico asignado en Slot ", NumeroSlot, "!: ", dict["id"].AsString());
-
-        // EMITIMOS LA SEÑAL para que el script de Bianca se entere
-        EmitSignal(SignalName.ArmaAsignada, NumeroSlot, dict["id"].AsString());
     }
 }
