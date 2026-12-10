@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://djepru13dkw86" path="res://mutante.tscn" id="2_dyfjs"]
 [ext_resource type="PackedScene" uid="uid://bukbbojx0jeu3" path="res://botiquin.tscn" id="3_jqo2b"]
 [ext_resource type="PackedScene" path="res://fragmento_memoria.tscn" id="4_fragm"]
+[ext_resource type="PackedScene" path="res://estacion_checkpoint.tscn" id="5_chkpt"]
 
 [sub_resource type="Environment" id="Environment_u11fl"]
 background_mode = 2
@@ -41,3 +42,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 1, -2)
 IdMemoria = "via_lactea"
 Titulo = "Bitácora 03 — Estación Fantasma: Vía Láctea"
 TextoLore = "Entre Mexicaltzingo y Ermita en la Línea 12 existen escaleras que nunca abrieron al público. Dicen que tras esos muros ocultos duerme el Ángel Estelar."
+
+[node name="EstacionCheckpoint" parent="." unique_id=1954120010 instance=ExtResource("5_chkpt")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.25, 6)

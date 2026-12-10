@@ -21,6 +21,7 @@ public partial class Bianca : CharacterBody3D
 
 	// --- DATOS DE INVENTARIO ---
 	private bool _inventarioAbierto = false;
+	public bool InventarioAbierto => _inventarioAbierto;
 	private int _memoriasRecuperadas = 0;
 	private int _objetosCurativos = 3;
 
@@ -67,6 +68,19 @@ public partial class Bianca : CharacterBody3D
 	private const float DashSpeed = 15.0f;
 	private float _dashTimer = 0.0f;
 
+	// --- PARRY ---
+	private float _parryTimer = 0.0f;
+	private float _parryCooldown = 0.0f;
+	private const float ParryWindow = 0.25f;
+	private const float ParryCooldownDuration = 0.65f;
+	private const float ParryStaminaCost = 10.0f;
+
+	// --- SIGILO ---
+	private bool _enSigilo = false;
+	public bool EstaEnSigilo => _enSigilo;
+	private float _alturaCamNormalY;
+	private const float AlturaCamSigiloOffset = -0.55f;
+
 	// --- CHECKPOINTS Y MEMORIAS SOULS-LIKE ---
 	[Export]
 	public PackedScene MemoriasCaidasScene { get; set; }
@@ -106,6 +120,7 @@ public partial class Bianca : CharacterBody3D
 		_currentHealth = _maxHealth;
 		_currentStamina = _maxStamina;
 		_posicionCheckpoint = GlobalPosition;
+		_alturaCamNormalY = _camRoot.Position.Y;
 		_muertesEnCheckpointActual = 0;
 		DificultadReducidaActiva = false;
 
@@ -278,10 +293,18 @@ public partial class Bianca : CharacterBody3D
 		//Doble Salto solo si el inventario esta cerrado
 		if (!_inventarioAbierto && Input.IsActionJustPressed("Jump") && _saltosRestantes > 0)
 		{
+			_enSigilo = false;
 			var velocity = Velocity;
 			velocity.Y = JumpVelocity;
 			Velocity = velocity;
 			_saltosRestantes--;
+		}
+
+		// Alternar sigilo
+		if (!_inventarioAbierto && Input.IsActionJustPressed("stealth"))
+		{
+			_enSigilo = !_enSigilo;
+			GD.Print(_enSigilo ? "Bianca entró en sigilo." : "Bianca salió de sigilo.");
 		}
 
 		// Regenerar stamina
@@ -291,9 +314,22 @@ public partial class Bianca : CharacterBody3D
 			_currentStamina = Mathf.Clamp(_currentStamina, 0.0f, _maxStamina);
 		}
 
-		// Actualizar UI
-		_staminaBar.Value = _currentStamina;
-		_healthBar.Value = _currentHealth;
+		// Timers y postura de Parry
+		if (_parryTimer > 0)
+		{
+			_parryTimer -= deltaF;
+		}
+		if (_parryCooldown > 0)
+		{
+			_parryCooldown -= deltaF;
+		}
+		if (!_inventarioAbierto && Input.IsActionJustPressed("parry") && _parryCooldown <= 0 && _dashTimer <= 0 && _currentStamina >= ParryStaminaCost)
+		{
+			_currentStamina -= ParryStaminaCost;
+			_parryTimer = ParryWindow;
+			_parryCooldown = ParryCooldownDuration;
+			GD.Print("¡Postura de Parry!");
+		}
 
 		// Lógica para esquivar (Dash)
 		if (_dashTimer > 0)
@@ -303,9 +339,14 @@ public partial class Bianca : CharacterBody3D
 
 		if (!_inventarioAbierto && Input.IsActionJustPressed("sprint") && IsOnFloor() && _dashTimer <= 0 && _currentStamina >= _dashCost)
 		{
+			_enSigilo = false;
 			_dashTimer = 0.25f; // El impulso dura un cuarto de segundo
 			_currentStamina -= _dashCost;
 		}
+
+		// Actualizar UI
+		_staminaBar.Value = _currentStamina;
+		_healthBar.Value = _currentHealth;
 
 		// Cálculo centralizado de velocidad antes de mover a Bianca
 		if (_dashTimer > 0)
@@ -319,6 +360,10 @@ public partial class Bianca : CharacterBody3D
 		else if (_isAiming)
 		{
 			_speed = WalkSpeed * 0.6f;
+		}
+		else if (_enSigilo)
+		{
+			_speed = WalkSpeed * 0.5f;
 		}
 		else
 		{
@@ -357,6 +402,7 @@ public partial class Bianca : CharacterBody3D
 				// Disparar
 				if (Input.IsActionJustPressed("shoot") && _isAiming)
 				{
+					_enSigilo = false;
 					if (_raycast.IsColliding())
 					{
 						GodotObject objetivo = _raycast.GetCollider();
@@ -411,6 +457,12 @@ public partial class Bianca : CharacterBody3D
 		springPos.X = Mathf.Lerp(_springArm.Position.X, targetHOffset, deltaF * 12.0f);
 		_springArm.Position = springPos;
 
+		// Interpolación suave de altura de cámara para sigilo
+		float targetCamY = _enSigilo ? _alturaCamNormalY + AlturaCamSigiloOffset : _alturaCamNormalY;
+		var camPos = _camRoot.Position;
+		camPos.Y = Mathf.Lerp(camPos.Y, targetCamY, deltaF * 10.0f);
+		_camRoot.Position = camPos;
+
 		MoveAndSlide();
 	}
 
@@ -420,16 +472,26 @@ public partial class Bianca : CharacterBody3D
 		var cuerposGolpeados = _meleeHitbox.GetOverlappingBodies();
 
 		// Definimos el daño (15 para el ligero y 35 para el pesado)
-		int damage = tipoGolpe == "GOLPE LIGERO" ? 15 : 35;
+		int baseDamage = tipoGolpe == "GOLPE LIGERO" ? 15 : 35;
 		if (DificultadReducidaActiva)
 		{
-			damage = Mathf.RoundToInt(damage * 1.25f);
+			baseDamage = Mathf.RoundToInt(baseDamage * 1.25f);
 		}
+
+		bool realizoAtaqueSigiloso = false;
 
 		foreach (Node3D cuerpo in cuerposGolpeados)
 		{
 			if (cuerpo != this)
 			{
+				int damage = baseDamage;
+				if (_enSigilo && cuerpo is Mutante mutante && !mutante.TieneObjetivo)
+				{
+					damage = Mathf.RoundToInt(damage * 2.5f);
+					GD.Print("¡ATAQUE SIGILOSO!");
+					realizoAtaqueSigiloso = true;
+				}
+
 				GD.Print("¡Impacto de ", tipoGolpe, " a: ", cuerpo.Name, "!");
 				if (cuerpo.HasMethod("GetDamage"))
 				{
@@ -437,9 +499,14 @@ public partial class Bianca : CharacterBody3D
 				}
 			}
 		}
+
+		if (realizoAtaqueSigiloso)
+		{
+			_enSigilo = false;
+		}
 	}
 
-	public void RecibirDano(float cantidad)
+	public void RecibirDano(float cantidad, Node3D atacante = null)
 	{
 
 		//i-frames porque sino no es un souls
@@ -448,6 +515,24 @@ public partial class Bianca : CharacterBody3D
 			GD.Print("Esquivaste como gato maullame (i-frames activos)");
 			return;
 		}
+
+		// Parry perfecto
+		if (_parryTimer > 0)
+		{
+			_parryTimer = 0f;
+			_parryCooldown = 0f;
+			_currentStamina = Mathf.Clamp(_currentStamina + 25.0f, 0.0f, _maxStamina);
+			_staminaBar.Value = _currentStamina;
+
+			if (atacante != null && atacante.HasMethod("AplicarAturdimiento"))
+			{
+				atacante.Call("AplicarAturdimiento", 2.0f);
+			}
+
+			GD.Print("¡PARRY PERFECTO! Enemigo aturdido.");
+			return;
+		}
+
 		if (DificultadReducidaActiva)
 		{
 			cantidad *= 0.65f;
@@ -482,6 +567,22 @@ public partial class Bianca : CharacterBody3D
 
 		_posicionCheckpoint = nuevaPosicion;
 		GD.Print("Checkpoint actualizado en: ", _posicionCheckpoint);
+	}
+
+	public void DescansarEnCheckpoint(Vector3 posicionCheckpoint)
+	{
+		ActualizarCheckpoint(posicionCheckpoint);
+		_currentHealth = _maxHealth;
+		_currentStamina = _maxStamina;
+		if (_objetosCurativos < 3)
+		{
+			_objetosCurativos = 3;
+		}
+
+		_healthBar.Value = _currentHealth;
+		_staminaBar.Value = _currentStamina;
+		ActualizarTextoInventario();
+		GD.Print("Descansando en Estación Segura. Salud, estamina y curas restauradas.");
 	}
 
 	public void RestaurarDificultadNormal()
@@ -568,6 +669,9 @@ public partial class Bianca : CharacterBody3D
 		GlobalPosition = _posicionCheckpoint;
 		Velocity = Vector3.Zero;
 		_dashTimer = 0.0f;
+		_parryTimer = 0.0f;
+		_parryCooldown = 0.0f;
+		_enSigilo = false;
 		_currentHealth = _maxHealth;
 		_currentStamina = _maxStamina;
 

@@ -8,7 +8,12 @@ public partial class Mutante : CharacterBody3D
 	private int _salud = 100;
 	private const float Speed = 3.5f;
 	private Node3D _objetivo;
+	private Node3D _candidatoEnVision = null;
 	private bool _puedeAtacar = true;
+	private float _staggerTimer = 0.0f;
+
+	public bool EstaAturdido => _staggerTimer > 0;
+	public bool TieneObjetivo => _objetivo != null;
 
 	private Timer _attackCooldown;
 
@@ -25,6 +30,37 @@ public partial class Mutante : CharacterBody3D
 		if (!IsOnFloor())
 		{
 			Velocity += GetGravity() * deltaF;
+		}
+
+		// Estado de aturdimiento por Parry
+		if (_staggerTimer > 0)
+		{
+			_staggerTimer -= deltaF;
+			var velAturdido = Velocity;
+			velAturdido.X = 0;
+			velAturdido.Z = 0;
+			Velocity = velAturdido;
+			MoveAndSlide();
+			return;
+		}
+
+		// Evaluación de detección en sigilo si hay candidato dentro del área de visión
+		if (_objetivo == null && _candidatoEnVision is Bianca bianca)
+		{
+			if (!bianca.EstaEnSigilo)
+			{
+				_objetivo = bianca;
+			}
+			else
+			{
+				float distanciaCandidato = GlobalPosition.DistanceTo(bianca.GlobalPosition);
+				Vector3 dirHaciaBianca = GlobalPosition.DirectionTo(bianca.GlobalPosition);
+				float frente = (-GlobalTransform.Basis.Z).Dot(dirHaciaBianca);
+				if (distanciaCandidato < 3.5f && frente > 0.35f)
+				{
+					_objetivo = bianca;
+				}
+			}
 		}
 
 		float currentSpeed = Bianca.DificultadReducidaActiva ? Speed * 0.85f : Speed;
@@ -74,14 +110,27 @@ public partial class Mutante : CharacterBody3D
 		if (_puedeAtacar && _objetivo.HasMethod("RecibirDano"))
 		{
 			GD.Print("¡El Mutante te dio un zarpazo!");
-			_objetivo.Call("RecibirDano", 20);
+			_objetivo.Call("RecibirDano", 20, this);
 			_puedeAtacar = false;
 			_attackCooldown.Start();
 		}
 	}
 
+	public void AplicarAturdimiento(float duracion)
+	{
+		_staggerTimer = duracion;
+		GD.Print("¡Mutante aturdido por Parry!");
+	}
+
 	public void GetDamage(int cantidad)
 	{
+		if (EstaAturdido)
+		{
+			cantidad = Mathf.RoundToInt(cantidad * 1.5f);
+			GD.Print("¡Contraataque crítico!");
+			_staggerTimer = 0f;
+		}
+
 		_salud -= cantidad;
 		GD.Print("¡Mutante recibió ", cantidad, " de daño! Salud restante: ", _salud);
 		if (_salud <= 0)
@@ -115,12 +164,28 @@ public partial class Mutante : CharacterBody3D
 	{
 		if (body.IsInGroup("Jugador"))
 		{
-			_objetivo = body;
+			_candidatoEnVision = body;
+			if (body is Bianca bianca)
+			{
+				if (!bianca.EstaEnSigilo)
+				{
+					_objetivo = body;
+				}
+			}
+			else
+			{
+				_objetivo = body;
+			}
 		}
 	}
 
 	public void OnVisionAreaBodyExited(Node3D body)
 	{
+		if (body == _candidatoEnVision)
+		{
+			_candidatoEnVision = null;
+		}
+
 		if (body == _objetivo)
 		{
 			_objetivo = null;
