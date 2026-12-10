@@ -53,7 +53,7 @@ public partial class RanuraDestino : ColorRect
     }
 
     // Se ejecuta cuando el jugador suelta el clic sobre esta ranura
-    public override void _DropData(Vector2 atPosition, Vector2 atPosition, Variant data)
+    public override void _DropData(Vector2 atPosition, Variant data)
     {
         var dict = data.AsGodotDictionary();
         AsignarArma(dict["id"].AsString(), dict["color_origen"].AsColor());
