@@ -5,6 +5,8 @@
 [ext_resource type="PackedScene" uid="uid://bukbbojx0jeu3" path="res://botiquin.tscn" id="3_jqo2b"]
 [ext_resource type="PackedScene" path="res://fragmento_memoria.tscn" id="4_fragm"]
 [ext_resource type="PackedScene" path="res://estacion_checkpoint.tscn" id="5_chkpt"]
+[ext_resource type="PackedScene" path="res://mutante_erratico.tscn" id="6_errat"]
+[ext_resource type="PackedScene" path="res://cascara_zona_roja.tscn" id="7_casca"]
 
 [sub_resource type="Environment" id="Environment_u11fl"]
 background_mode = 2
@@ -45,3 +47,17 @@ TextoLore = "Entre Mexicaltzingo y Ermita en la Línea 12 existen escaleras que 
 
 [node name="EstacionCheckpoint" parent="." unique_id=1954120010 instance=ExtResource("5_chkpt")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 1.25, 6)
+
+[node name="FragmentoSolObsidiana" parent="." unique_id=1842310003 instance=ExtResource("4_fragm")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1, -5)
+IdMemoria = "sol_obsidiana"
+
+[node name="FragmentoZonaRojaIzcalli" parent="." unique_id=1842310004 instance=ExtResource("4_fragm")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1, -5)
+IdMemoria = "zona_roja_izcalli"
+
+[node name="MutanteErratico" parent="." unique_id=2015400010 instance=ExtResource("6_errat")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 1, -1)
+
+[node name="CascaraZonaRoja" parent="." unique_id=2015500010 instance=ExtResource("7_casca")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 7.5, 1.2, 1.5)

@@ -18,6 +18,18 @@ public partial class Bianca : CharacterBody3D
 	private Label _textoMemoriaLabel;
 	private Button _btnMemoriaAnterior;
 	private Button _btnMemoriaSiguiente;
+	private SfxManager _sfx;
+	private ColorRect _flashOverlay;
+	private ColorRect _fadeOverlay;
+	private Label _notificacionLabel;
+	private Label _sigiloLabel;
+
+	// --- GAME JUICE (TWEENS, SHAKE Y ESTADOS) ---
+	private Tween _flashTween;
+	private Tween _notificacionTween;
+	private float _shakeTrauma = 0.0f;
+	private bool _estaMuriendo = false;
+	private bool _hitStopActivo = false;
 
 	// --- DATOS DE INVENTARIO ---
 	private bool _inventarioAbierto = false;
@@ -80,6 +92,7 @@ public partial class Bianca : CharacterBody3D
 	public bool EstaEnSigilo => _enSigilo;
 	private float _alturaCamNormalY;
 	private const float AlturaCamSigiloOffset = -0.55f;
+	private float _ruidoPasoTimer = 0.0f;
 
 	// --- CHECKPOINTS Y MEMORIAS SOULS-LIKE ---
 	[Export]
@@ -92,6 +105,7 @@ public partial class Bianca : CharacterBody3D
 	// --- PANEL DE MEMORIAS (LORE) ---
 	private readonly List<DatoMemoria> _listaLore = new();
 	private int _indiceLoreActual = 0;
+	public bool TieneTodasLasMemorias => CatalogoMemorias.TotalMemorias > 0 && _listaLore.Count >= CatalogoMemorias.TotalMemorias;
 
 	// --- VARIABLES PARA GUARDAR QUÉ ARMA HAY EN CADA SLOT ---
 	private string _armaEnSlot1 = "fuego"; // Por defecto, la pistola
@@ -116,6 +130,16 @@ public partial class Bianca : CharacterBody3D
 		_tituloMemoriaLabel = GetNode<Label>("UI/InventoryPanel/PanelMemorias/VBoxContainer/HBoxContainer/TituloMemoriaLabel");
 		_btnMemoriaSiguiente = GetNode<Button>("UI/InventoryPanel/PanelMemorias/VBoxContainer/HBoxContainer/BtnMemoriaSiguiente");
 		_textoMemoriaLabel = GetNode<Label>("UI/InventoryPanel/PanelMemorias/VBoxContainer/TextoMemoriaLabel");
+		_sfx = GetNode<SfxManager>("SfxManager");
+		_flashOverlay = GetNode<ColorRect>("UI/FlashOverlay");
+		_fadeOverlay = GetNode<ColorRect>("UI/FadeOverlay");
+		_notificacionLabel = GetNode<Label>("UI/NotificacionLabel");
+		_sigiloLabel = GetNode<Label>("UI/SigiloLabel");
+
+		_sigiloLabel.Visible = false;
+		_notificacionLabel.Modulate = new Color(1, 1, 1, 0);
+		_flashOverlay.Color = new Color(1, 1, 1, 0);
+		_fadeOverlay.Color = new Color(0, 0, 0, 0);
 
 		_currentHealth = _maxHealth;
 		_currentStamina = _maxStamina;
@@ -124,11 +148,20 @@ public partial class Bianca : CharacterBody3D
 		_muertesEnCheckpointActual = 0;
 		DificultadReducidaActiva = false;
 
-		_listaLore.Add(new DatoMemoria(
-			"el_rosario",
-			"Bitácora 01 — Estación Refugio El Rosario",
-			"La estación terminal nos ha mantenido a salvo del exterior. Midori insiste en permanecer bajo tierra, pero Sirin y yo sabemos que las respuestas sobre el mundo antiguo están allá arriba."
-		));
+		if (CatalogoMemorias.TryObtener("el_rosario", out var memoriaInicial))
+		{
+			_listaLore.Add(memoriaInicial);
+		}
+		else
+		{
+			_listaLore.Add(new DatoMemoria(
+				"el_rosario",
+				"Bitácora 01 — Estación Refugio El Rosario",
+				"La estación terminal nos ha mantenido a salvo del exterior. Midori insiste en permanecer bajo tierra, pero Sirin y yo sabemos que las respuestas sobre el mundo antiguo están allá arriba.",
+				1,
+				"El Rosario"
+			));
+		}
 		_btnMemoriaAnterior.Pressed += () => CambiarMemoria(-1);
 		_btnMemoriaSiguiente.Pressed += () => CambiarMemoria(1);
 		ActualizarPanelMemorias();
@@ -342,6 +375,8 @@ public partial class Bianca : CharacterBody3D
 			_enSigilo = false;
 			_dashTimer = 0.25f; // El impulso dura un cuarto de segundo
 			_currentStamina -= _dashCost;
+			EmitirRuido(9.0f);
+			_ruidoPasoTimer = 0.4f;
 		}
 
 		// Actualizar UI
@@ -403,15 +438,22 @@ public partial class Bianca : CharacterBody3D
 				if (Input.IsActionJustPressed("shoot") && _isAiming)
 				{
 					_enSigilo = false;
+					_sfx.Reproducir("disparo");
+					AgregarCameraShake(0.08f);
+					EmitirRuido(18.0f);
 					if (_raycast.IsColliding())
 					{
 						GodotObject objetivo = _raycast.GetCollider();
 						GD.Print("¡Pum! Le diste a: ", (objetivo as Node)?.Name);
 
 						// Verificamos si le dio al enemigo
-						if (objetivo.HasMethod("GetDamage"))
+						int danoDisparo = DificultadReducidaActiva ? Mathf.RoundToInt(25 * 1.25f) : 25;
+						if (objetivo is Mutante mutanteObjetivo)
 						{
-							int danoDisparo = DificultadReducidaActiva ? Mathf.RoundToInt(25 * 1.25f) : 25;
+							mutanteObjetivo.GetDamage(danoDisparo, true);
+						}
+						else if (objetivo.HasMethod("GetDamage"))
+						{
 							objetivo.Call("GetDamage", danoDisparo); // El disparo bajara 25 de vida (+25% con ayuda activa)
 						}
 					}
@@ -463,12 +505,97 @@ public partial class Bianca : CharacterBody3D
 		camPos.Y = Mathf.Lerp(camPos.Y, targetCamY, deltaF * 10.0f);
 		_camRoot.Position = camPos;
 
+		// Sincronizar indicador visual de sigilo
+		_sigiloLabel.Visible = _enSigilo;
+
+		// Camera Shake suave
+		if (_shakeTrauma > 0.0f)
+		{
+			float intensidad = _shakeTrauma * 0.15f;
+			_camera.HOffset = (float)GD.RandRange(-intensidad, intensidad);
+			_camera.VOffset = (float)GD.RandRange(-intensidad, intensidad);
+			_shakeTrauma = Mathf.MoveToward(_shakeTrauma, 0.0f, deltaF * 1.8f);
+			if (_shakeTrauma <= 0.0f)
+			{
+				_camera.HOffset = 0.0f;
+				_camera.VOffset = 0.0f;
+			}
+		}
+
 		MoveAndSlide();
+
+		// Propagación periódica de ruido al correr sin sigilo
+		if (_ruidoPasoTimer > 0f)
+		{
+			_ruidoPasoTimer -= deltaF;
+		}
+
+		if (!_enSigilo && IsOnFloor() && Velocity.Length() > WalkSpeed * 0.8f && _ruidoPasoTimer <= 0f)
+		{
+			EmitirRuido(9.0f);
+			_ruidoPasoTimer = 0.4f;
+		}
+	}
+
+	private void EmitirRuido(float radio)
+	{
+		foreach (Node nodo in GetTree().GetNodesInGroup("Enemigos"))
+		{
+			if (nodo is Mutante mutante && GlobalPosition.DistanceTo(mutante.GlobalPosition) <= radio)
+			{
+				mutante.EscucharRuido(GlobalPosition, this);
+			}
+		}
+	}
+
+	private void AgregarCameraShake(float cantidad)
+	{
+		_shakeTrauma = Mathf.Clamp(_shakeTrauma + cantidad, 0.0f, 0.5f);
+	}
+
+	private void MostrarFlash(Color color, float duracion = 0.25f)
+	{
+		if (_flashTween != null && _flashTween.IsValid())
+		{
+			_flashTween.Kill();
+		}
+
+		_flashOverlay.Color = color;
+		_flashTween = CreateTween();
+		_flashTween.TweenProperty(_flashOverlay, "color:a", 0.0f, duracion);
+	}
+
+	private void MostrarNotificacion(string mensaje, Color? color = null)
+	{
+		if (_notificacionTween != null && _notificacionTween.IsValid())
+		{
+			_notificacionTween.Kill();
+		}
+
+		_notificacionLabel.Text = mensaje;
+		Color baseColor = color ?? Colors.White;
+		_notificacionLabel.Modulate = new Color(baseColor.R, baseColor.G, baseColor.B, 1.0f);
+		_notificacionLabel.Visible = true;
+
+		_notificacionTween = CreateTween();
+		_notificacionTween.TweenInterval(1.6);
+		_notificacionTween.TweenProperty(_notificacionLabel, "modulate:a", 0.0f, 0.35);
+	}
+
+	private async void ActivarHitStop(float duracion)
+	{
+		if (_hitStopActivo) return;
+		_hitStopActivo = true;
+		Engine.TimeScale = 0.05;
+		await ToSignal(GetTree().CreateTimer(duracion, true, false, true), SceneTreeTimer.SignalName.Timeout);
+		Engine.TimeScale = 1.0;
+		_hitStopActivo = false;
 	}
 
 	private void EjecutarGolpeMelee(string tipoGolpe)
 	{
 		GD.Print("¡Bianca lanza un ", tipoGolpe, "!");
+		_sfx.Reproducir("melee");
 		var cuerposGolpeados = _meleeHitbox.GetOverlappingBodies();
 
 		// Definimos el daño (15 para el ligero y 35 para el pesado)
@@ -479,6 +606,7 @@ public partial class Bianca : CharacterBody3D
 		}
 
 		bool realizoAtaqueSigiloso = false;
+		bool impactoEnemigo = false;
 
 		foreach (Node3D cuerpo in cuerposGolpeados)
 		{
@@ -493,8 +621,14 @@ public partial class Bianca : CharacterBody3D
 				}
 
 				GD.Print("¡Impacto de ", tipoGolpe, " a: ", cuerpo.Name, "!");
-				if (cuerpo.HasMethod("GetDamage"))
+				if (cuerpo is Mutante mutanteHit)
 				{
+					impactoEnemigo = true;
+					mutanteHit.GetDamage(damage, false);
+				}
+				else if (cuerpo.HasMethod("GetDamage"))
+				{
+					impactoEnemigo = true;
 					cuerpo.Call("GetDamage", damage);
 				}
 			}
@@ -503,11 +637,18 @@ public partial class Bianca : CharacterBody3D
 		if (realizoAtaqueSigiloso)
 		{
 			_enSigilo = false;
+			AgregarCameraShake(0.18f);
+			MostrarNotificacion("¡ATAQUE SIGILOSO!", new Color(0.55f, 0.9f, 1.0f));
+		}
+		else if (impactoEnemigo)
+		{
+			AgregarCameraShake(tipoGolpe == "GOLPE PESADO" ? 0.18f : 0.12f);
 		}
 	}
 
 	public void RecibirDano(float cantidad, Node3D atacante = null)
 	{
+		if (_estaMuriendo) return;
 
 		//i-frames porque sino no es un souls
 		if (_dashTimer > 0)
@@ -529,6 +670,12 @@ public partial class Bianca : CharacterBody3D
 				atacante.Call("AplicarAturdimiento", 2.0f);
 			}
 
+			_sfx.Reproducir("parry");
+			MostrarFlash(new Color(1.0f, 0.85f, 0.2f, 0.35f));
+			AgregarCameraShake(0.15f);
+			MostrarNotificacion("¡PARRY PERFECTO!", new Color(1.0f, 0.85f, 0.2f));
+			ActivarHitStop(0.06f);
+
 			GD.Print("¡PARRY PERFECTO! Enemigo aturdido.");
 			return;
 		}
@@ -541,6 +688,9 @@ public partial class Bianca : CharacterBody3D
 		_currentHealth -= cantidad;
 		_currentHealth = Mathf.Clamp(_currentHealth, 0, _maxHealth);
 		_healthBar.Value = _currentHealth;
+		_sfx.Reproducir("dano");
+		MostrarFlash(new Color(0.85f, 0.05f, 0.05f, 0.35f));
+		AgregarCameraShake(0.22f);
 		GD.Print("¡Bianca recibió daño! Salud actual: ", _currentHealth);
 
 		if (_currentHealth <= 0)
@@ -582,6 +732,9 @@ public partial class Bianca : CharacterBody3D
 		_healthBar.Value = _currentHealth;
 		_staminaBar.Value = _currentStamina;
 		ActualizarTextoInventario();
+		_sfx.Reproducir("checkpoint");
+		MostrarFlash(new Color(0.15f, 0.85f, 0.95f, 0.25f));
+		MostrarNotificacion("Estación Segura — Progreso guardado", new Color(0.35f, 0.95f, 1.0f));
 		GD.Print("Descansando en Estación Segura. Salud, estamina y curas restauradas.");
 	}
 
@@ -592,15 +745,25 @@ public partial class Bianca : CharacterBody3D
 		ActualizarTextoInventario();
 	}
 
-	public void DesbloquearFragmentoLore(string id, string titulo, string texto, int valorMemorias = 5)
+	public void DesbloquearFragmentoLore(string id, string titulo, string texto, int valorMemorias = 5, int orden = 999, string zona = "")
 	{
-		if (_listaLore.Exists(m => m.Id == id)) return;
+		DesbloquearFragmentoLore(new DatoMemoria(id, titulo, texto, orden, zona), valorMemorias);
+	}
 
-		_listaLore.Add(new DatoMemoria(id, titulo, texto));
-		_indiceLoreActual = _listaLore.Count - 1;
+	public void DesbloquearFragmentoLore(DatoMemoria dato, int valorMemorias = 5)
+	{
+		if (dato == null || _listaLore.Exists(m => m.Id == dato.Id)) return;
+
+		_listaLore.Add(dato);
+		_listaLore.Sort((a, b) => a.Orden.CompareTo(b.Orden));
+		_indiceLoreActual = _listaLore.FindIndex(m => m.Id == dato.Id);
+		if (_indiceLoreActual < 0) _indiceLoreActual = 0;
+
 		AgregarMemorias(valorMemorias);
 		ActualizarPanelMemorias();
-		GD.Print("Fragmento de Lore desbloqueado: ", titulo);
+		_sfx.Reproducir("recoger");
+		MostrarNotificacion("Memoria desbloqueada: " + dato.Titulo, new Color(1.0f, 0.88f, 0.45f));
+		GD.Print("Fragmento de Lore desbloqueado: ", dato.Titulo);
 	}
 
 	private void CambiarMemoria(int direccion)
@@ -615,13 +778,14 @@ public partial class Bianca : CharacterBody3D
 	{
 		if (_listaLore.Count == 0)
 		{
-			_tituloMemoriaLabel.Text = "MEMORIAS (0/0)";
+			_tituloMemoriaLabel.Text = "MEMORIAS (0/0 — Total: 0/" + CatalogoMemorias.TotalMemorias + ")";
 			_textoMemoriaLabel.Text = "";
 			return;
 		}
 
 		var actual = _listaLore[_indiceLoreActual];
-		_tituloMemoriaLabel.Text = "MEMORIAS (" + (_indiceLoreActual + 1) + "/" + _listaLore.Count + ") — " + actual.Titulo;
+		string prefijoZona = string.IsNullOrWhiteSpace(actual.Zona) ? "" : "[" + actual.Zona + "] ";
+		_tituloMemoriaLabel.Text = "MEMORIAS (" + (_indiceLoreActual + 1) + "/" + _listaLore.Count + " — Total: " + _listaLore.Count + "/" + CatalogoMemorias.TotalMemorias + ") — " + prefijoZona + actual.Titulo;
 		_textoMemoriaLabel.Text = actual.Texto;
 	}
 
@@ -637,10 +801,33 @@ public partial class Bianca : CharacterBody3D
 		_memoriasRecuperadas += cantidad;
 		_memoriasEnElSuelo = null;
 		ActualizarTextoInventario();
+		_sfx.Reproducir("recoger");
+		MostrarNotificacion("Memorias recuperadas: +" + cantidad, new Color(0.35f, 0.95f, 0.85f));
 		GD.Print("¡Memorias recuperadas! (+", cantidad, ") Total: ", _memoriasRecuperadas);
 	}
 
 	private void Morir()
+	{
+		if (_estaMuriendo) return;
+		_estaMuriendo = true;
+
+		if (_inventarioAbierto)
+		{
+			ManejarInventario();
+		}
+
+		_sfx.Reproducir("muerte");
+		MostrarNotificacion("HAS CAÍDO", new Color(0.95f, 0.25f, 0.25f));
+		Velocity = Vector3.Zero;
+
+		var fadeTween = CreateTween();
+		fadeTween.TweenProperty(_fadeOverlay, "color:a", 1.0f, 0.25);
+		fadeTween.TweenCallback(Callable.From(CompletarReaparicion));
+		fadeTween.TweenProperty(_fadeOverlay, "color:a", 0.0f, 0.45);
+		fadeTween.TweenCallback(Callable.From(() => _estaMuriendo = false));
+	}
+
+	private void CompletarReaparicion()
 	{
 		_muertesEnCheckpointActual++;
 		if (_muertesEnCheckpointActual > 3 && !DificultadReducidaActiva)
@@ -672,6 +859,8 @@ public partial class Bianca : CharacterBody3D
 		_parryTimer = 0.0f;
 		_parryCooldown = 0.0f;
 		_enSigilo = false;
+		_isAiming = false;
+		_reticle.Hide();
 		_currentHealth = _maxHealth;
 		_currentStamina = _maxStamina;
 
@@ -736,6 +925,9 @@ public partial class Bianca : CharacterBody3D
 
 			// Actualizamos el texto del inventario
 			ActualizarTextoInventario();
+			_sfx.Reproducir("cura");
+			MostrarFlash(new Color(0.1f, 0.85f, 0.35f, 0.25f));
+			MostrarNotificacion("+40 Salud", new Color(0.3f, 0.95f, 0.5f));
 			GD.Print("¡Bianca usó una cura! Salud actual: ", _currentHealth);
 		}
 		else if (_currentHealth >= _maxHealth)
@@ -803,6 +995,9 @@ public partial class Bianca : CharacterBody3D
 				// Actualizamos las barras de la interfaz
 				_healthBar.Value = _currentHealth;
 				ActualizarTextoInventario();
+				_sfx.Reproducir("cura");
+				MostrarFlash(new Color(0.1f, 0.85f, 0.35f, 0.25f));
+				MostrarNotificacion("+40 Salud", new Color(0.3f, 0.95f, 0.5f));
 				GD.Print("Bianca uso cura rapida desde la mochila - Salud actual: ", _currentHealth);
 			}
 			else if (_currentHealth >= _maxHealth)
@@ -821,6 +1016,8 @@ public partial class Bianca : CharacterBody3D
 		_objetosCurativos += 1;
 		//Actualizamos el texto de la interfaz al instante
 		ActualizarTextoInventario();
+		_sfx.Reproducir("recoger");
+		MostrarNotificacion("Botiquín recogido", new Color(0.4f, 0.95f, 0.55f));
 		GD.Print("¡Botiquin recogido! Curas totales: ", _objetosCurativos);
 	}
 

@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://18ufvgjf3b2n" path="res://Scripts/Arrastrable.cs" id="2_510ro"]
 [ext_resource type="Script" uid="uid://bqv4t60hx1owh" path="res://Scripts/RanuraDestino.cs" id="2_ehs2g"]
 [ext_resource type="PackedScene" uid="uid://btdhrf5intwsi" path="res://memorias_caidas.tscn" id="4_memca"]
+[ext_resource type="Script" path="res://Scripts/SfxManager.cs" id="5_sfx01"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wamir"]
 diffuse_mode = 3
@@ -243,6 +244,50 @@ text = ">"
 layout_mode = 2
 size_flags_vertical = 3
 autowrap_mode = 3
+
+[node name="FlashOverlay" type="ColorRect" parent="UI" unique_id=1982341010]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0)
+
+[node name="SigiloLabel" type="Label" parent="UI" unique_id=1982341011]
+visible = false
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 140.0
+offset_bottom = 46.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.9, 1, 0.95)
+text = "[ SIGILO ]"
+
+[node name="NotificacionLabel" type="Label" parent="UI" unique_id=1982341012]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = 28.0
+offset_right = 280.0
+offset_bottom = 64.0
+grow_horizontal = 2
+mouse_filter = 2
+horizontal_alignment = 1
+
+[node name="FadeOverlay" type="ColorRect" parent="UI" unique_id=1982341013]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)
+
+[node name="SfxManager" type="Node" parent="." unique_id=1982341001]
+script = ExtResource("5_sfx01")
 
 [node name="MeleeHitbox" type="Area3D" parent="." unique_id=1107020420]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0.6056571)

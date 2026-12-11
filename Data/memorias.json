@@ -1,0 +1,65 @@
+[
+  {
+    "id": "el_rosario",
+    "orden": 1,
+    "zona": "El Rosario",
+    "titulo": "Bitácora 01 — Estación Refugio El Rosario",
+    "texto": "La estación terminal nos ha mantenido a salvo del exterior. Midori insiste en permanecer bajo tierra, pero Sirin y yo sabemos que las respuestas sobre el mundo antiguo están allá arriba."
+  },
+  {
+    "id": "gran_colapso",
+    "orden": 2,
+    "zona": "Red del Metro",
+    "titulo": "Bitácora 02 — El Gran Colapso",
+    "texto": "La sobrecarga de los Angel Engines irradió la superficie y obligó a los sobrevivientes a refugiarse en las líneas del Metro. Drenarlos otorga poder, pero alimenta la corrupción."
+  },
+  {
+    "id": "via_lactea",
+    "orden": 3,
+    "zona": "Línea 12",
+    "titulo": "Bitácora 03 — Estación Fantasma: Vía Láctea",
+    "texto": "Entre Mexicaltzingo y Ermita en la Línea 12 existen escaleras que nunca abrieron al público. Dicen que tras esos muros ocultos duerme el Ángel Estelar."
+  },
+  {
+    "id": "sol_obsidiana",
+    "orden": 4,
+    "zona": "El Rosario",
+    "titulo": "Bitácora 04 — Estandarte del Sol Negro",
+    "texto": "Bajo tres capas de hollín y pintura del Metro aparece siempre el mismo emblema: un sol oscuro de piedra volcánica. Los archivos rotos dicen que la vieja nación nació hace siglos tras sobrevivir a una peste imposible. Quizá sobrevivir al fin del mundo era su única costumbre."
+  },
+  {
+    "id": "transmisiones_l2",
+    "orden": 5,
+    "zona": "Línea 2",
+    "titulo": "Bitácora 05 — Frecuencia de Transmisiones Militares",
+    "texto": "Registro encriptado del Alto Mando: 'Los Angel Engines no generan energía; la extraen de entidades más antiguas que la humanidad, detrás del velo. Si la red se sobrecarga, la superficie arderá'. El resto de la cinta es solo estática… y un zumbido que parece un coro."
+  },
+  {
+    "id": "linea_c_1996",
+    "orden": 6,
+    "zona": "Túneles Norte",
+    "titulo": "Bitácora 06 — Trazado Olvidado: Línea C",
+    "texto": "Planos amarillentos de 1996 muestran una línea que debía unir El Rosario con Cuautitlán Izcalli, pasando por una estación llamada Quetzalcóatl. Nunca abrió al público, pero alguien terminó de cavar esos túneles décadas después para mover carga clasificada."
+  },
+  {
+    "id": "zona_roja_izcalli",
+    "orden": 7,
+    "zona": "Cuautitlán Izcalli",
+    "titulo": "Bitácora 07 — Expediente de Cuarentena: Zona Roja",
+    "texto": "Mucho antes del Gran Colapso, este municipio ya había sido sellado por el ejército. Los reportes hablan de una cepa neurotrópica y de un investigador que clausuró cada brecha subterránea para proteger su santuario. La tierra de Izcalli lleva siglos enferma."
+  },
+  {
+    "id": "reliquia_yunque",
+    "orden": 8,
+    "zona": "Cuautitlán Izcalli",
+    "titulo": "Bitácora 08 — Anomalía de Masa Imposible",
+    "texto": "Nota de excavación profunda: 'Encontramos un martillo forjado en un metal que no figura en ninguna tabla. Ninguna grúa pudo moverlo, hasta que un civil lo levantó sin esfuerzo'. Al margen, escrito con prisa: 'Los mitos nunca fueron cuentos'."
+  },
+  {
+    "id": "sujeto_xibalba",
+    "orden": 9,
+    "zona": "Cuautitlán Izcalli",
+    "titulo": "Bitácora 09 — Sujeto Xibalba",
+    "texto": "Bitácora del Laboratorio Norte, día final: 'La radiación de los motores perforó el blindaje. El espécimen de la celda 4 no murió; su fuerza y su intelecto se dispararon'. Cuando los humanos se extinguieron, él simplemente abrió la puerta y reclamó el cielo."
+  }
+]
