@@ -256,6 +256,20 @@ public partial class Bianca : CharacterBody3D
 			AplicarArmaDeSlot(_slotActivo);
 		}
 
+		// Quick Slots en combate (decision 7 dic 2026): tecla 1 / D-pad izquierda
+		// equipa el Slot 1 y tecla 2 / D-pad derecha equipa el Slot 2, solo con
+		// el inventario cerrado (abierto, el D-pad navega y abajo consume cura).
+		if (!_inventarioAbierto && Input.IsActionJustPressed("equip_slot_1"))
+		{
+			_slotActivo = 1;
+			AplicarArmaDeSlot(_slotActivo);
+		}
+		else if (!_inventarioAbierto && Input.IsActionJustPressed("equip_slot_2"))
+		{
+			_slotActivo = 2;
+			AplicarArmaDeSlot(_slotActivo);
+		}
+
 		// Evaluar apuntado antes de calcular sensibilidad de cámara y velocidad
 		if (!_inventarioAbierto && _currentWeapon == Weapon.Ranged && Input.IsActionPressed("aim"))
 		{
@@ -975,10 +989,8 @@ public partial class Bianca : CharacterBody3D
 
 		GD.Print("El inventario actualizó el Slot ", numeroSlot, " con: ", tipoArma);
 
-		if (numeroSlot == _slotActivo)
-		{
-			AplicarArmaDeSlot(_slotActivo);
-		}
+		// Decision 7 dic 2026: asignar con B solo asigna, no equipa.
+		// Equipar es de combate: tecla 1/2 o D-pad izq/der con inventario cerrado.
 	}
 
 	private void OnObjetoConsumido(string tipoObjeto)
