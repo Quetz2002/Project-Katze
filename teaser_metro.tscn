@@ -1,0 +1,57 @@
+[gd_scene format=3 uid="uid://bn2p03cc7u5qi"]
+
+[ext_resource type="PackedScene" uid="uid://blijm6ksb5s1o" path="res://Models/Metro_NM73.glb" id="1_xjhqn"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6sv43"]
+albedo_color = Color(0.14901961, 0.16078432, 0.18039216, 1)
+roughness = 0.65
+
+[sub_resource type="Environment" id="Environment_xjhqn"]
+background_mode = 1
+ambient_light_energy = 0.05
+glow_enabled = true
+glow_intensity = 0.8
+glow_bloom = 0.15
+fog_enabled = true
+fog_light_color = Color(0.043137256, 0.07058824, 0.09411765, 1)
+fog_density = 0.08
+fog_sky_affect = 0.0
+
+[node name="TeaserMetro" type="Node3D" unique_id=1115183450]
+
+[node name="Metro_NM73" parent="." unique_id=2020243192 instance=ExtResource("1_xjhqn")]
+
+[node name="Tunel" type="CSGCombiner3D" parent="." unique_id=877755023]
+material_override = SubResource("StandardMaterial3D_6sv43")
+
+[node name="Muros" type="CSGBox3D" parent="Tunel" unique_id=134450989]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+size = Vector3(8, 6, 45)
+
+[node name="Hueco" type="CSGBox3D" parent="Tunel" unique_id=127254118]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+operation = 2
+size = Vector3(6.5, 4.8, 48)
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=673750859]
+environment = SubResource("Environment_xjhqn")
+
+[node name="SpotLight3D" type="SpotLight3D" parent="." unique_id=61030258]
+transform = Transform3D(1, 0, 0, 0, 0.9961947, 0.08715574, 0, -0.08715574, 0.9961947, 0, 1.4, -8.199227)
+light_color = Color(1, 0.89411765, 0.70980394, 1)
+light_energy = 4.0
+light_size = 0.15
+shadow_enabled = true
+spot_range = 18.0
+spot_angle = 38.0
+
+[node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=998421410]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 4.2, 2)
+light_color = Color(1, 0.3019608, 0.14117648, 1)
+light_energy = 2.0
+shadow_enabled = true
+omni_range = 9.0
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=969701479]
+transform = Transform3D(-0.91742915, 0, 0.39789918, 0, 1, 0, -0.39789918, 0, -0.91742915, 2.7359715, 1.6248317, -13.218269)
+fov = 55.0
